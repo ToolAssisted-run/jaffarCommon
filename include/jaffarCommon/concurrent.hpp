@@ -76,6 +76,20 @@ public:
   }
 
   /**
+   * Resets the buffer for a parallel fill phase of @p count elements.
+   */
+  __JAFFAR_COMMON_INLINE__ void resetForParallelFill(const size_t count)
+  {
+    _count = count;
+    _claim.store(0, std::memory_order_relaxed);
+  }
+
+  /**
+   * Direct writable pointer for parallel fill while quiescent.
+   */
+  __JAFFAR_COMMON_INLINE__ T* rawData() { return _buffer; }
+
+  /**
    * Appends an element during the (single-threaded) fill phase.
    *
    * @param[in] element The element to append to the buffer
@@ -184,8 +198,9 @@ private:
   /**
    * Packed claim counters: low 32 bits = elements claimed from the front, high 32 bits = elements
    * claimed from the back. A single atomic so front/back claims can't race onto the same slot.
+   * Placed on its own cache line away from read-only _buffer/_capacity/_count to prevent false sharing.
    */
-  std::atomic<uint64_t> _claim{0};
+  alignas(64) std::atomic<uint64_t> _claim{0};
 };
 
 /**
