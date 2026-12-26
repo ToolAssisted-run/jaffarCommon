@@ -67,6 +67,9 @@
 #include "phmap_fwd_decl.h"
 #include "phmap_utils.h"
 #include "phmap_base.h"
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 #if PHMAP_HAVE_STD_STRING_VIEW
     #include <string_view>
@@ -1207,6 +1210,24 @@ public:
             reset_growth_left(capacity_);
         }
         assert(empty());
+        infoz_.RecordStorageChanged(0, capacity_);
+    }
+
+    PHMAP_ATTRIBUTE_REINITIALIZES void reset_keep_capacity() {
+        if (capacity_ == 0)
+            return;
+        if (size_ > 0) {
+            PHMAP_IF_CONSTEXPR (!phmap::is_trivially_destructible<value_type>::value) {
+                for (size_t i = 0; i != capacity_; ++i) {
+                    if (IsFull(ctrl_[i])) {
+                        PolicyTraits::destroy(&alloc_ref(), slots_ + i);
+                    }
+                }
+            }
+            size_ = 0;
+        }
+        reset_ctrl(capacity_);
+        reset_growth_left(capacity_);
         infoz_.RecordStorageChanged(0, capacity_);
     }
 
@@ -2449,7 +2470,7 @@ protected:
     using Lockable = phmap::LockableImpl<Mtx_>;
 
     // --------------------------------------------------------------------
-    struct Inner : public Lockable
+    struct alignas(64) Inner : public Lockable
     {
         bool operator==(const Inner& o) const
         {
@@ -2803,6 +2824,42 @@ public:
         }
     }
 
+    PHMAP_ATTRIBUTE_REINITIALIZES void clear_parallel() {
+#ifdef _OPENMP
+        if (!omp_in_parallel() && num_tables >= 256)
+        {
+#pragma omp parallel for schedule(dynamic, 64)
+            for (size_t i = 0; i < num_tables; ++i)
+            {
+                typename Lockable::UniqueLock m(sets_[i]);
+                sets_[i].set_.clear();
+            }
+            return;
+        }
+#endif
+        clear();
+    }
+
+    PHMAP_ATTRIBUTE_REINITIALIZES void reset_parallel() {
+#ifdef _OPENMP
+        if (!omp_in_parallel() && num_tables >= 256)
+        {
+#pragma omp parallel for schedule(static)
+            for (size_t i = 0; i < num_tables; ++i)
+            {
+                typename Lockable::UniqueLock m(sets_[i]);
+                sets_[i].set_.reset_keep_capacity();
+            }
+            return;
+        }
+#endif
+        for (auto& inner : sets_)
+        {
+            typename Lockable::UniqueLock m(inner);
+            inner.set_.reset_keep_capacity();
+        }
+    }
+
     // extension - clears only soecified submap
     // ----------------------------------------
     void clear(std::size_t submap_index) {
@@ -3143,6 +3200,20 @@ public:
         return 1;
     }
 
+    template <class K = key_type>
+    size_type erase_with_hash(const key_arg<K>& key, size_t hashval) {
+        Inner& inner = sets_[subidx(hashval)];
+        auto&  set   = inner.set_;
+        typename Lockable::UpgradeLock m(inner);
+        auto it   = set.find(key, hashval);
+        if (it == set.end())
+            return 0;
+
+        typename Lockable::UpgradeToUnique unique(m);
+        set._erase(it);
+        return 1;
+    }
+
     // --------------------------------------------------------------------
     iterator erase(const_iterator cit) { return erase(cit.iter_); }
 
@@ -3308,6 +3379,13 @@ public:
     template <class K = key_type>
     bool contains(const key_arg<K>& key, size_t hashval) const {
         return find(key, hashval) != end();
+    }
+
+    // Lockless membership check; caller must ensure no concurrent writers to this table.
+    template <class K = key_type>
+    bool contains_nolock(const key_arg<K>& key, size_t hashval) const {
+        const Inner& inner = sets_[subidx(hashval)];
+        return inner.set_.contains(key, hashval);
     }
 
     template <class K = key_type>
@@ -4364,6 +4442,7 @@ public:
     using Base::rehash;
     using Base::reserve;
     using Base::contains;
+    using Base::contains_nolock;
     using Base::count;
     using Base::equal_range;
     using Base::find;
@@ -4416,7 +4495,10 @@ public:
     using Base::max_size;
     using Base::size;
     using Base::clear;
+    using Base::clear_parallel;
+    using Base::reset_parallel;
     using Base::erase;
+    using Base::erase_with_hash;
     using Base::insert;
     using Base::insert_or_assign;
     using Base::emplace;

@@ -16,6 +16,7 @@
 #include <oneapi/tbb/concurrent_map.h>
 #include <phmap/parallel_hashmap/phmap.h>
 #include <stddef.h>
+#include <thread>
 
 namespace jaffarCommon
 {
@@ -216,8 +217,53 @@ using atomicQueue_t = atomic_queue::AtomicQueueB<T>;
  * @tparam SubmapBits The set is split into 2^SubmapBits submaps, each with its own mutex: more submaps
  *         means less contention among many threads, at a fixed cost of about 90 bytes per submap
  */
-template <class V, size_t SubmapBits = 8>
-using HashSet_t = phmap::parallel_flat_hash_set<V, phmap::priv::hash_default_hash<V>, phmap::priv::hash_default_eq<V>, std::allocator<V>, SubmapBits, std::mutex>;
+/**
+ * Compact 4-byte test-and-test-and-set spinlock with pause + yield fallback.
+ */
+class SpinMutex
+{
+public:
+  SpinMutex() noexcept = default;
+  SpinMutex(const SpinMutex&)            = delete;
+  SpinMutex& operator=(const SpinMutex&) = delete;
+
+  __JAFFAR_COMMON_INLINE__ void lock() noexcept
+  {
+    if (!_locked.exchange(1u, std::memory_order_acquire)) return;
+    lockContended();
+  }
+
+  __JAFFAR_COMMON_INLINE__ bool try_lock() noexcept
+  {
+    return !_locked.load(std::memory_order_relaxed) && !_locked.exchange(1u, std::memory_order_acquire);
+  }
+
+  __JAFFAR_COMMON_INLINE__ void unlock() noexcept { _locked.store(0u, std::memory_order_release); }
+
+private:
+  __attribute__((noinline)) void lockContended() noexcept
+  {
+    for (;;)
+    {
+      for (int i = 0; i < 64; i++)
+      {
+        if (!_locked.load(std::memory_order_relaxed))
+        {
+          if (!_locked.exchange(1u, std::memory_order_acquire)) return;
+        }
+#if defined(__x86_64__) || defined(_M_X64)
+        __builtin_ia32_pause();
+#endif
+      }
+      std::this_thread::yield();
+    }
+  }
+
+  std::atomic<uint32_t> _locked{0};
+};
+
+template <class V, size_t SubmapBits = 8, class Hash = phmap::priv::hash_default_hash<V>, class Mtx = std::mutex>
+using HashSet_t = phmap::parallel_flat_hash_set<V, Hash, phmap::priv::hash_default_eq<V>, std::allocator<V>, SubmapBits, Mtx>;
 
 /**
  * Definition for a parallel hash map. It enables concurrent inserts and queries
