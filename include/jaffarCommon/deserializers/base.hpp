@@ -53,6 +53,9 @@ public:
    */
   virtual void popContiguous(void* const __restrict outputDataBuffer, const size_t outputDataBufferSize) = 0;
 
+  /** Consumes @p size contiguous input bytes for direct in-place deserialization; returns nullptr if unsupported. */
+  virtual const void* consumeContiguous(const size_t size) { (void)size; return nullptr; }
+
   /**
    * Get the position of the input buffer header.
    *

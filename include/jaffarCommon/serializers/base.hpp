@@ -53,6 +53,9 @@ public:
    */
   virtual void pushContiguous(const void* const __restrict inputDataBuffer = nullptr, const size_t inputDataSize = 0) = 0;
 
+  /** Reserves @p size contiguous output bytes for direct in-place serialization; returns nullptr if unsupported. */
+  virtual void* reserveContiguous(const size_t size) { (void)size; return nullptr; }
+
   /**
    *  The internally-stored output data buffer size
    *

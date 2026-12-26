@@ -51,6 +51,21 @@ public:
   }
 
   __JAFFAR_COMMON_INLINE__ void push(const void* const __restrict inputDataBuffer, const size_t inputDataSize) override { pushContiguous(inputDataBuffer, inputDataSize); }
+
+  __JAFFAR_COMMON_INLINE__ void* reserveContiguous(const size_t size) override
+  {
+    if (_outputDataBufferPos + size > _outputDataBufferSize)
+      JAFFAR_THROW_RUNTIME("Maximum output data position (%lu) reached before contiguous reservation from pos (%lu) and size (%lu)", _outputDataBufferSize,
+                           _outputDataBufferPos, size);
+    if (_outputDataBuffer == nullptr)
+    {
+      _outputDataBufferPos += size;
+      return nullptr;
+    }
+    void* ptr = &_outputDataBuffer[_outputDataBufferPos];
+    _outputDataBufferPos += size;
+    return ptr;
+  }
 };
 
 } // namespace serializer
