@@ -18,6 +18,7 @@
 #define METROHASH_PLATFORM_H
 
 #include <stdint.h>
+#include <string.h>
 
 // rotate right idiom recognized by most compilers
 inline static uint64_t rotate_right(uint64_t v, unsigned k)
@@ -28,17 +29,17 @@ inline static uint64_t rotate_right(uint64_t v, unsigned k)
 // unaligned reads, fast and safe on Nehalem and later microarchitectures
 inline static uint64_t read_u64(const void * const ptr)
 {
-    return static_cast<uint64_t>(*reinterpret_cast<const uint64_t*>(ptr));
+    uint64_t v; memcpy(&v, ptr, sizeof(v)); return v;
 }
 
 inline static uint64_t read_u32(const void * const ptr)
 {
-    return static_cast<uint64_t>(*reinterpret_cast<const uint32_t*>(ptr));
+    uint32_t v; memcpy(&v, ptr, sizeof(v)); return static_cast<uint64_t>(v);
 }
 
 inline static uint64_t read_u16(const void * const ptr)
 {
-    return static_cast<uint64_t>(*reinterpret_cast<const uint16_t*>(ptr));
+    uint16_t v; memcpy(&v, ptr, sizeof(v)); return static_cast<uint64_t>(v);
 }
 
 inline static uint64_t read_u8 (const void * const ptr)

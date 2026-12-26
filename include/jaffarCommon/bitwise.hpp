@@ -7,6 +7,7 @@
 
 #include "exceptions.hpp"
 #include <stddef.h>
+#include <cstring>
 #include <stdint.h>
 
 namespace jaffarCommon
@@ -56,12 +57,57 @@ __JAFFAR_COMMON_INLINE__ void bitcopy(void* dstBufferPtr, const size_t dstBuffer
   if (srcOffsetBits + totalBitCount > srcBufferSizeBits)
     JAFFAR_THROW_LOGIC("The operation will overflow source buffer (%lu + %lu > %lu)", srcOffsetBits, totalBitCount, srcBufferSizeBits);
 
+  if (totalBitCount == 0) return;
+
   uint8_t*       dstBuffer  = (uint8_t*)dstBufferPtr;
   const uint8_t* srcBuffer  = (const uint8_t*)srcBufferPtr;
-  size_t         dstPosByte = dstOffsetBits / 8;
-  uint8_t        dstPosBit  = dstOffsetBits % 8;
-  size_t         srcPosByte = srcOffsetBits / 8;
-  uint8_t        srcPosBit  = srcOffsetBits % 8;
+  size_t         dstPosByte = dstOffsetBits >> 3;
+  uint8_t        dstPosBit  = (uint8_t)(dstOffsetBits & 7);
+  size_t         srcPosByte = srcOffsetBits >> 3;
+  uint8_t        srcPosBit  = (uint8_t)(srcOffsetBits & 7);
+
+  // Fast path 1: byte-aligned whole-byte copy
+  if (dstPosBit == 0 && srcPosBit == 0 && (totalBitCount & 7) == 0)
+  {
+    const size_t nBytes = totalBitCount >> 3;
+    if (nBytes == 1) dstBuffer[dstPosByte] = srcBuffer[srcPosByte];
+    else std::memcpy(dstBuffer + dstPosByte, srcBuffer + srcPosByte, nBytes);
+    return;
+  }
+
+  // Fast path 2: word-level unaligned copy for <= 56 bits (safe near buffer ends)
+  if (totalBitCount <= 56)
+  {
+    const uint64_t mask = (uint64_t(1) << totalBitCount) - 1;
+    uint64_t       sWord;
+    if (srcPosByte + 8 <= srcBufferSize)
+      std::memcpy(&sWord, srcBuffer + srcPosByte, 8);
+    else
+    {
+      sWord = 0;
+      const size_t srcEnd = ((srcOffsetBits + totalBitCount - 1) >> 3) + 1;
+      for (size_t k = 0; srcPosByte + k < srcEnd; k++) sWord |= uint64_t(srcBuffer[srcPosByte + k]) << (k * 8);
+    }
+    const uint64_t bits = (sWord >> srcPosBit) & mask;
+
+    if (dstPosByte + 8 <= dstBufferSize)
+    {
+      uint64_t dWord;
+      std::memcpy(&dWord, dstBuffer + dstPosByte, 8);
+      dWord = (dWord & ~(mask << dstPosBit)) | (bits << dstPosBit);
+      std::memcpy(dstBuffer + dstPosByte, &dWord, 8);
+    }
+    else
+    {
+      uint64_t     dWord  = 0;
+      const size_t dstEnd = ((dstOffsetBits + totalBitCount - 1) >> 3) + 1;
+      const size_t nDst   = dstEnd - dstPosByte;
+      for (size_t k = 0; k < nDst; k++) dWord |= uint64_t(dstBuffer[dstPosByte + k]) << (k * 8);
+      dWord = (dWord & ~(mask << dstPosBit)) | (bits << dstPosBit);
+      for (size_t k = 0; k < nDst; k++) dstBuffer[dstPosByte + k] = (uint8_t)(dWord >> (k * 8));
+    }
+    return;
+  }
 
   for (size_t i = 0; i < totalBitCount; i++)
   {
