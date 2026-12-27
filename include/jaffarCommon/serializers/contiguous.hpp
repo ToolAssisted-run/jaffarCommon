@@ -52,6 +52,12 @@ public:
 
   __JAFFAR_COMMON_INLINE__ void push(const void* const __restrict inputDataBuffer, const size_t inputDataSize) override { pushContiguous(inputDataBuffer, inputDataSize); }
 
+  /**
+   * Reserves contiguous output bytes in the underlying contiguous buffer.
+   *
+   * @param[in] size Number of bytes to reserve.
+   * @return Pointer to the reserved region, or nullptr when probing size on a null buffer.
+   */
   __JAFFAR_COMMON_INLINE__ void* reserveContiguous(const size_t size) override
   {
     if (_outputDataBufferPos + size > _outputDataBufferSize)

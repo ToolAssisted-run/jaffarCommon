@@ -77,7 +77,9 @@ public:
   }
 
   /**
-   * Resets the buffer for a parallel fill phase of @p count elements.
+   * Resets the buffer for a parallel fill phase.
+   *
+   * @param[in] count The number of elements to be filled concurrently.
    */
   __JAFFAR_COMMON_INLINE__ void resetForParallelFill(const size_t count)
   {
@@ -86,7 +88,9 @@ public:
   }
 
   /**
-   * Direct writable pointer for parallel fill while quiescent.
+   * Returns a direct writable pointer to the backing buffer for parallel fill while quiescent.
+   *
+   * @return Pointer to the underlying element array.
    */
   __JAFFAR_COMMON_INLINE__ T* rawData() { return _buffer; }
 
@@ -211,33 +215,33 @@ template <class T>
 using atomicQueue_t = atomic_queue::AtomicQueueB<T>;
 
 /**
- * Definition for a parallel hash set. It enables concurrent inserts and queries
- *
- * @tparam V The element type
- * @tparam SubmapBits The set is split into 2^SubmapBits submaps, each with its own mutex: more submaps
- *         means less contention among many threads, at a fixed cost of about 90 bytes per submap
- */
-/**
  * Compact 4-byte test-and-test-and-set spinlock with pause + yield fallback.
  */
 class SpinMutex
 {
 public:
-  SpinMutex() noexcept = default;
+  /** Default constructor (unlocked). */
+  SpinMutex() noexcept                   = default;
+  /** Deleted copy constructor. */
   SpinMutex(const SpinMutex&)            = delete;
+  /** Deleted copy assignment operator. */
   SpinMutex& operator=(const SpinMutex&) = delete;
 
+  /** Acquires the spinlock, blocking until available. */
   __JAFFAR_COMMON_INLINE__ void lock() noexcept
   {
     if (!_locked.exchange(1u, std::memory_order_acquire)) return;
     lockContended();
   }
 
-  __JAFFAR_COMMON_INLINE__ bool try_lock() noexcept
-  {
-    return !_locked.load(std::memory_order_relaxed) && !_locked.exchange(1u, std::memory_order_acquire);
-  }
+  /**
+   * Attempts to acquire the spinlock without blocking.
+   *
+   * @return True if the lock was acquired, false otherwise.
+   */
+  __JAFFAR_COMMON_INLINE__ bool try_lock() noexcept { return !_locked.load(std::memory_order_relaxed) && !_locked.exchange(1u, std::memory_order_acquire); }
 
+  /** Releases the spinlock. */
   __JAFFAR_COMMON_INLINE__ void unlock() noexcept { _locked.store(0u, std::memory_order_release); }
 
 private:
@@ -262,6 +266,15 @@ private:
   std::atomic<uint32_t> _locked{0};
 };
 
+/**
+ * Definition for a parallel hash set. It enables concurrent inserts and queries
+ *
+ * @tparam V The element type
+ * @tparam SubmapBits The set is split into 2^SubmapBits submaps, each with its own mutex: more submaps
+ *         means less contention among many threads, at a fixed cost of about 90 bytes per submap
+ * @tparam Hash The hash functor for @p V
+ * @tparam Mtx The per-submap mutex type
+ */
 template <class V, size_t SubmapBits = 8, class Hash = phmap::priv::hash_default_hash<V>, class Mtx = std::mutex>
 using HashSet_t = phmap::parallel_flat_hash_set<V, Hash, phmap::priv::hash_default_eq<V>, std::allocator<V>, SubmapBits, Mtx>;
 

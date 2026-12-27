@@ -54,6 +54,12 @@ public:
 
   __JAFFAR_COMMON_INLINE__ void pop(void* const __restrict outputDataBuffer, const size_t count) override { popContiguous(outputDataBuffer, count); }
 
+  /**
+   * Consumes contiguous input bytes from the underlying contiguous buffer.
+   *
+   * @param[in] size Number of bytes to consume.
+   * @return Pointer to the consumed region, or nullptr when reading from a null buffer.
+   */
   __JAFFAR_COMMON_INLINE__ const void* consumeContiguous(const size_t size) override
   {
     if (_inputDataBufferPos + size > _inputDataBufferSize)
