@@ -59,11 +59,7 @@ public:
     if (_inputDataBufferPos + size > _inputDataBufferSize)
       JAFFAR_THROW_RUNTIME("Maximum input data position reached (%lu) by current position (%lu) + count (%lu) before contiguous consumption", _inputDataBufferSize,
                            _inputDataBufferPos, size);
-    if (_inputDataBuffer == nullptr)
-    {
-      _inputDataBufferPos += size;
-      return nullptr;
-    }
+    if (_inputDataBuffer == nullptr) return nullptr;
     const void* ptr = &_inputDataBuffer[_inputDataBufferPos];
     _inputDataBufferPos += size;
     return ptr;

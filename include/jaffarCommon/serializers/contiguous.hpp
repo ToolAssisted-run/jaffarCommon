@@ -57,11 +57,7 @@ public:
     if (_outputDataBufferPos + size > _outputDataBufferSize)
       JAFFAR_THROW_RUNTIME("Maximum output data position (%lu) reached before contiguous reservation from pos (%lu) and size (%lu)", _outputDataBufferSize,
                            _outputDataBufferPos, size);
-    if (_outputDataBuffer == nullptr)
-    {
-      _outputDataBufferPos += size;
-      return nullptr;
-    }
+    if (_outputDataBuffer == nullptr) return nullptr;
     void* ptr = &_outputDataBuffer[_outputDataBufferPos];
     _outputDataBufferPos += size;
     return ptr;
