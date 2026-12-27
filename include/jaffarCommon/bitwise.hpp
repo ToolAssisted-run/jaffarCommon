@@ -6,8 +6,8 @@
  */
 
 #include "exceptions.hpp"
-#include <stddef.h>
 #include <cstring>
+#include <stddef.h>
 #include <stdint.h>
 
 namespace jaffarCommon
@@ -70,8 +70,10 @@ __JAFFAR_COMMON_INLINE__ void bitcopy(void* dstBufferPtr, const size_t dstBuffer
   if (dstPosBit == 0 && srcPosBit == 0 && (totalBitCount & 7) == 0)
   {
     const size_t nBytes = totalBitCount >> 3;
-    if (nBytes == 1) dstBuffer[dstPosByte] = srcBuffer[srcPosByte];
-    else std::memcpy(dstBuffer + dstPosByte, srcBuffer + srcPosByte, nBytes);
+    if (nBytes == 1)
+      dstBuffer[dstPosByte] = srcBuffer[srcPosByte];
+    else
+      std::memcpy(dstBuffer + dstPosByte, srcBuffer + srcPosByte, nBytes);
     return;
   }
 
@@ -84,7 +86,7 @@ __JAFFAR_COMMON_INLINE__ void bitcopy(void* dstBufferPtr, const size_t dstBuffer
       std::memcpy(&sWord, srcBuffer + srcPosByte, 8);
     else
     {
-      sWord = 0;
+      sWord               = 0;
       const size_t srcEnd = ((srcOffsetBits + totalBitCount - 1) >> 3) + 1;
       for (size_t k = 0; srcPosByte + k < srcEnd; k++) sWord |= uint64_t(srcBuffer[srcPosByte + k]) << (k * 8);
     }

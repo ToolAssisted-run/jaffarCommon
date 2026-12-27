@@ -221,9 +221,9 @@ class SpinMutex
 {
 public:
   /** Default constructor (unlocked). */
-  SpinMutex() noexcept                   = default;
+  SpinMutex() noexcept = default;
   /** Deleted copy constructor. */
-  SpinMutex(const SpinMutex&)            = delete;
+  SpinMutex(const SpinMutex&) = delete;
   /** Deleted copy assignment operator. */
   SpinMutex& operator=(const SpinMutex&) = delete;
 
