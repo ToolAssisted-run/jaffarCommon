@@ -62,8 +62,8 @@ jobs:
     - name: Installing apt packages
       run: |
         sudo apt-get update
-        sudo apt-get install -y clang-format-14 doxygen graphviz
-        sudo update-alternatives --install /usr/bin/clang-format clang-format /usr/bin/clang-format-14 100
+        sudo apt-get install -y doxygen graphviz
+        python3 -m pip install 'clang-format==18.1.8'
     - name: Checking proper code styling
       run:  .build-tools/check-style.sh check include
     - name: Building documentation
