@@ -9,8 +9,8 @@ TEST(bitwise, bitcopyNoByteCrossing)
 {
   uint8_t dstBuffer;
   uint8_t srcBuffer;
-  const uint8_t dstBufferSize = 8;
-  const uint8_t srcBufferSize = 8;
+  const uint8_t dstBufferSize = sizeof(dstBuffer);
+  const uint8_t srcBufferSize = sizeof(srcBuffer);
   uint64_t elementBitSize;
   uint64_t dstBufferOffset;
   uint64_t srcBufferOffset;
@@ -121,8 +121,8 @@ TEST(bitwise, bitcopyByteCrossing)
 {
   uint64_t dstBuffer = 0b0000000000000000000000000000000000000000000000000000000000000000;
   uint8_t srcBuffer = 0b00111000;
-  const uint8_t dstBufferSize = 64;
-  const uint8_t srcBufferSize = 8;
+  const uint8_t dstBufferSize = sizeof(dstBuffer);
+  const uint8_t srcBufferSize = sizeof(srcBuffer);
   uint64_t elementBitSize = 3;
   uint64_t srcBufferOffset = 1;
   uint64_t count = 1;
