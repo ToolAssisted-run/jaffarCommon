@@ -10,7 +10,7 @@ https://sergiomartin86.github.io/jaffarCommon
 
 ## Development note
 
-Parts of this library were developed with the assistance of AI tools (Anthropic's Claude / Claude Code).
+Parts of this library were developed with the assistance of AI tools.
 
 ## License
 
